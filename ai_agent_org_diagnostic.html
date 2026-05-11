@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIエージェント時代の組織診断</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=DM+Serif+Display:ital@0;1&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --orange:#DF7403;--orange-light:#F5A84B;--orange-pale:#FFF4E6;
+  --navy:#1E2761;--navy-light:#2D3A8C;
+  --exec:#1E2761;--exec-pale:#EEF0FA;
+  --prac:#2E7D52;--prac-pale:#EAF5EF;
+  --green:#2E7D52;--green-pale:#EAF5EF;
+  --red:#C0392B;--red-pale:#FDF0EE;
+  --yellow:#D4A017;--yellow-pale:#FEFAE8;
+  --ink:#1A1A2E;--ink-mid:#3D3D5C;--ink-soft:#6B6B8A;--ink-faint:#9898B0;
+  --border:rgba(30,39,97,0.12);--border-soft:rgba(30,39,97,0.07);
+  --bg:#F7F7FB;--card:#FFFFFF;
+  --radius:14px;--radius-sm:8px;
+  --persp-color: var(--exec);
+  --persp-pale: var(--exec-pale);
+}
+body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;font-size:15px;line-height:1.7}
+
+/* ── HEADER ── */
+.site-header{background:var(--navy);padding:0 20px;position:sticky;top:0;z-index:100;display:flex;align-items:center;justify-content:space-between;height:56px;gap:16px}
+.brand{font-family:'DM Serif Display',serif;font-size:17px;color:#fff;letter-spacing:.01em;white-space:nowrap}
+.brand span{color:var(--orange-light)}
+
+/* perspective switcher in header */
+.header-persp{display:flex;align-items:center;gap:8px;flex:1;justify-content:center}
+.header-persp-label{font-size:11px;color:rgba(255,255,255,.5);font-weight:600;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.persp-toggle{display:flex;background:rgba(255,255,255,.12);border-radius:99px;padding:3px;gap:2px}
+.ptab{padding:5px 16px;border-radius:99px;border:none;background:transparent;font-family:inherit;font-size:12px;font-weight:700;color:rgba(255,255,255,.55);cursor:pointer;transition:all .18s;white-space:nowrap}
+.ptab.exec.active{background:var(--exec-pale);color:var(--exec)}
+.ptab.prac.active{background:var(--prac-pale);color:var(--prac)}
+.ptab:hover:not(.active){color:#fff}
+
+.progress-wrap{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.progress-text{font-size:12px;color:rgba(255,255,255,.55);white-space:nowrap}
+.progress-track{width:100px;height:4px;background:rgba(255,255,255,.18);border-radius:99px;overflow:hidden}
+.progress-fill{height:100%;background:var(--orange-light);border-radius:99px;transition:width .4s ease}
+
+/* ── SHELL ── */
+.shell{max-width:860px;margin:0 auto;padding:0 20px 80px}
+
+/* ── PERSPECTIVE BANNER ── */
+.persp-banner{
+  margin:20px 0 24px;
+  padding:14px 20px;
+  border-radius:var(--radius);
+  display:flex;align-items:center;gap:14px;
+  transition:background .3s,border-color .3s;
+}
+.persp-banner.exec{background:var(--exec-pale);border:1.5px solid rgba(30,39,97,.2)}
+.persp-banner.prac{background:var(--prac-pale);border:1.5px solid rgba(46,125,82,.2)}
+.persp-icon{font-size:24px;flex-shrink:0}
+.persp-banner-text{}
+.persp-banner-title{font-size:14px;font-weight:700;margin-bottom:2px}
+.persp-banner.exec .persp-banner-title{color:var(--exec)}
+.persp-banner.prac .persp-banner-title{color:var(--prac)}
+.persp-banner-desc{font-size:12px;color:var(--ink-soft);line-height:1.5}
+
+/* ── HERO ── */
+.hero{padding:36px 0 24px;border-bottom:1px solid var(--border);margin-bottom:0}
+.hero-eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--orange);margin-bottom:10px}
+.hero-eyebrow::before{content:'';width:20px;height:2px;background:var(--orange);border-radius:99px}
+.hero h1{font-family:'DM Serif Display',serif;font-size:clamp(22px,4vw,32px);color:var(--navy);line-height:1.25;margin-bottom:10px}
+.hero p{font-size:13px;color:var(--ink-soft);max-width:580px;margin-bottom:20px}
+.meta-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;max-width:560px}
+.meta-field{display:flex;flex-direction:column;gap:4px}
+.meta-field label{font-size:11px;font-weight:700;color:var(--ink-faint);letter-spacing:.08em;text-transform:uppercase}
+.meta-field input{height:36px;border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:0 10px;font-size:13px;font-family:inherit;color:var(--ink);background:var(--card);outline:none;transition:border-color .2s}
+.meta-field input:focus{border-color:var(--navy)}
+
+/* ── SECTION ── */
+.section{margin-bottom:30px}
+.section-header{display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:12px 18px;background:var(--navy);border-radius:var(--radius);color:#fff}
+.section-badge{font-size:11px;font-weight:700;letter-spacing:.1em;background:var(--orange);color:#fff;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.section-title-block{flex:1}
+.section-title{font-size:14px;font-weight:700}
+.section-score-badge{font-size:12px;font-weight:700;background:rgba(255,255,255,.15);color:#fff;padding:4px 12px;border-radius:99px;white-space:nowrap}
+
+/* ── Q CARD ── */
+.q-card{background:var(--card);border:1.5px solid var(--border-soft);border-radius:var(--radius);padding:18px 20px;margin-bottom:9px;transition:border-color .2s,box-shadow .2s}
+.q-card.answered{border-color:rgba(46,125,82,.25);background:#FAFFFE}
+.q-card:hover{box-shadow:0 2px 12px rgba(30,39,97,.07)}
+.q-header{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
+.q-num{font-size:11px;font-weight:700;color:var(--ink-faint);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:2px 8px;white-space:nowrap;margin-top:2px;flex-shrink:0}
+.q-text{font-size:14px;font-weight:500;color:var(--ink);line-height:1.55}
+
+/* perspective context hint */
+.q-hint{
+  font-size:12px;padding:7px 11px;border-radius:var(--radius-sm);margin-bottom:10px;
+  line-height:1.5;display:none;transition:opacity .2s;
+}
+.q-hint.exec{background:var(--exec-pale);border-left:3px solid rgba(30,39,97,.4);color:#1a2a6c}
+.q-hint.prac{background:var(--prac-pale);border-left:3px solid rgba(46,125,82,.5);color:#1a4a30}
+.q-hint.visible{display:block}
+
+/* ── SCALE ── */
+.scale-wrap{display:flex;flex-direction:column;gap:5px}
+.scale-labels{display:flex;justify-content:space-between;font-size:11px;color:var(--ink-faint);padding:0 2px}
+.scale-options{display:flex;gap:6px}
+.scale-btn{flex:1;height:42px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--card);cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;color:var(--ink-soft);transition:all .14s}
+.scale-btn:hover{border-color:var(--orange);color:var(--orange);background:var(--orange-pale)}
+.scale-btn.sel-1{border-color:var(--red);background:var(--red-pale);color:var(--red)}
+.scale-btn.sel-2{border-color:#E67E22;background:#FEF5EE;color:#E67E22}
+.scale-btn.sel-3{border-color:var(--yellow);background:var(--yellow-pale);color:var(--yellow)}
+.scale-btn.sel-4{border-color:#27AE60;background:var(--green-pale);color:#27AE60}
+.scale-btn.sel-5{border-color:var(--green);background:var(--green-pale);color:var(--green)}
+
+/* ── SUBMIT ── */
+.submit-area{text-align:center;padding:28px 0 0;border-top:1px solid var(--border);margin-top:16px}
+.submit-note{font-size:13px;color:var(--ink-soft);margin-bottom:14px}
+.btn-submit{display:inline-flex;align-items:center;gap:8px;padding:13px 38px;background:var(--navy);color:#fff;border:none;border-radius:var(--radius);font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:all .2s;box-shadow:0 4px 16px rgba(30,39,97,.25)}
+.btn-submit:hover{background:var(--navy-light);transform:translateY(-1px)}
+.btn-submit:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+
+/* ── RESULTS ── */
+#results-view{display:none}
+.results-hero{padding:40px 0 24px;text-align:center;border-bottom:1px solid var(--border);margin-bottom:28px}
+.results-hero .label{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--orange);text-transform:uppercase;margin-bottom:8px}
+.results-hero h2{font-family:'DM Serif Display',serif;font-size:28px;color:var(--navy);margin-bottom:6px}
+.result-persp-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 16px;border-radius:99px;font-size:13px;font-weight:700;margin:10px 0 4px}
+.result-persp-pill.exec{background:var(--exec-pale);color:var(--exec);border:1.5px solid rgba(30,39,97,.25)}
+.result-persp-pill.prac{background:var(--prac-pale);color:var(--prac);border:1.5px solid rgba(46,125,82,.25)}
+.total-score-ring{width:120px;height:120px;border-radius:50%;border:6px solid var(--border-soft);display:flex;flex-direction:column;align-items:center;justify-content:center;margin:16px auto}
+.score-num{font-family:'DM Serif Display',serif;font-size:36px;color:var(--navy);line-height:1}
+.score-denom{font-size:13px;color:var(--ink-faint)}
+.maturity-label{display:inline-block;font-size:14px;font-weight:700;padding:6px 20px;border-radius:99px;margin-bottom:10px}
+.maturity-label.level-1{background:var(--red-pale);color:var(--red)}
+.maturity-label.level-2{background:var(--yellow-pale);color:var(--yellow)}
+.maturity-label.level-3{background:var(--orange-pale);color:var(--orange)}
+.maturity-label.level-4{background:var(--green-pale);color:var(--green)}
+
+.radar-wrap{background:var(--card);border:1.5px solid var(--border-soft);border-radius:var(--radius);padding:24px;margin-bottom:20px}
+.radar-title{font-size:14px;font-weight:700;color:var(--navy);margin-bottom:16px}
+canvas#radarChart{display:block;margin:0 auto;max-width:400px}
+
+.dim-scores{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+.dim-card{background:var(--card);border:1.5px solid var(--border-soft);border-radius:var(--radius);padding:14px 16px}
+.dim-name{font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:5px}
+.dim-score-row{display:flex;align-items:center;gap:10px}
+.dim-num{font-size:22px;font-weight:700;font-family:'DM Serif Display',serif}
+.dim-bar-wrap{flex:1;height:6px;background:var(--border-soft);border-radius:99px;overflow:hidden}
+.dim-bar{height:100%;border-radius:99px;transition:width .8s ease}
+.dim-interpretation{font-size:11px;color:var(--ink-soft);margin-top:6px;line-height:1.5}
+
+.implications{margin-bottom:24px}
+.implications h3{font-size:15px;font-weight:700;color:var(--navy);margin-bottom:12px}
+.impl-item{display:flex;gap:12px;padding:13px 15px;border-radius:var(--radius-sm);margin-bottom:8px}
+.impl-item.priority{background:var(--red-pale);border:1px solid rgba(192,57,43,.2)}
+.impl-item.strength{background:var(--green-pale);border:1px solid rgba(46,125,82,.2)}
+.impl-icon{font-size:18px;flex-shrink:0}
+.impl-text{font-size:13px;color:var(--ink-mid);line-height:1.55}
+.impl-label{font-size:11px;font-weight:700;margin-bottom:2px}
+.impl-item.priority .impl-label{color:var(--red)}
+.impl-item.strength .impl-label{color:var(--green)}
+
+.results-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.btn-action{padding:10px 22px;border-radius:var(--radius-sm);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;border:1.5px solid var(--border)}
+.btn-action.primary{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn-action.primary:hover{background:var(--navy-light)}
+.btn-action.secondary{background:var(--card);color:var(--ink)}
+.btn-action.secondary:hover{border-color:var(--navy);color:var(--navy)}
+
+@media(max-width:600px){
+  .meta-grid{grid-template-columns:1fr 1fr}
+  .dim-scores{grid-template-columns:1fr}
+  .scale-btn{height:38px;font-size:12px}
+  .header-persp-label{display:none}
+  .progress-track{width:70px}
+}
+@media print{
+  .site-header,.submit-area,.results-actions,#survey-view{display:none!important}
+  #results-view{display:block!important}
+  body{background:#fff}.shell{padding:0}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">AI<span>Agent</span> 組織診断</div>
+
+  <div class="header-persp">
+    <span class="header-persp-label">回答視点</span>
+    <div class="persp-toggle">
+      <button class="ptab exec active" onclick="setPersp('exec')">経営層・役員</button>
+      <button class="ptab prac"        onclick="setPersp('prac')">実務者・管理職</button>
+    </div>
+  </div>
+
+  <div class="progress-wrap">
+    <span class="progress-text" id="progressText">0 / 28</span>
+    <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+  </div>
+</header>
+
+<div class="shell">
+
+<!-- ══ SURVEY ══ -->
+<div id="survey-view">
+
+  <div class="hero">
+    <div class="hero-eyebrow">Organizational Readiness Assessment</div>
+    <h1>AIエージェント時代の<br>組織自律性 成熟度診断</h1>
+    <p>全28問・7次元。上部の「回答視点」で立場を選ぶと、各設問に評価基準の補足が表示されます。同じ設問を異なる立場で回答・比較することで、組織内の認識ギャップを可視化できます。</p>
+    <div class="meta-grid">
+      <div class="meta-field"><label>お名前（任意）</label><input type="text" id="meta-name" placeholder="例：田中 太郎"></div>
+      <div class="meta-field"><label>組織・部門名</label><input type="text" id="meta-org" placeholder="例：○○事業部"></div>
+      <div class="meta-field"><label>記入日</label><input type="date" id="meta-date"></div>
+    </div>
+  </div>
+
+  <!-- perspective banner (updates dynamically) -->
+  <div class="persp-banner exec" id="perspBanner">
+    <div class="persp-icon">🏢</div>
+    <div class="persp-banner-text">
+      <div class="persp-banner-title" id="bannerTitle">経営層・役員視点で回答中</div>
+      <div class="persp-banner-desc" id="bannerDesc">制度・権限・方針・組織設計の観点から評価してください。現状を率直に評価することが重要です。</div>
+    </div>
+  </div>
+
+  <div id="questions-container"></div>
+
+  <div class="submit-area">
+    <p class="submit-note" id="submit-note">すべての設問に回答すると診断結果が表示されます</p>
+    <button class="btn-submit" id="submitBtn" onclick="showResults()" disabled>▶ 診断結果を見る</button>
+  </div>
+
+</div><!-- /survey-view -->
+
+<!-- ══ RESULTS ══ -->
+<div id="results-view">
+  <div class="results-hero">
+    <div class="label">Diagnosis Complete</div>
+    <h2>組織診断 結果レポート</h2>
+    <div class="result-persp-pill" id="resultPerspPill"></div>
+    <div class="total-score-ring"><span class="score-num" id="totalScoreNum">—</span><span class="score-denom">/100</span></div>
+    <div class="maturity-label" id="maturityLabel">—</div>
+    <p id="maturityDesc" style="font-size:13px;color:var(--ink-soft);max-width:500px;margin:0 auto"></p>
+  </div>
+
+  <div class="radar-wrap">
+    <div class="radar-title">7次元スコア</div>
+    <canvas id="radarChart" width="400" height="400"></canvas>
+  </div>
+
+  <div class="dim-scores" id="dimScores"></div>
+
+  <div class="implications">
+    <h3>診断からの示唆</h3>
+    <div id="implicationsBox"></div>
+  </div>
+
+  <div class="results-actions">
+    <button class="btn-action primary" onclick="window.print()">📄 結果を印刷・PDF保存</button>
+    <button class="btn-action secondary" onclick="resetSurvey()">↩ 最初からやり直す</button>
+  </div>
+</div>
+
+</div><!-- /shell -->
+
+<script>
+// ══════════════════════════════════════
+// STATE
+// ══════════════════════════════════════
+let currentPersp = 'exec';
+const answers = {}; // idx -> val
+
+// ══════════════════════════════════════
+// DIMENSIONS
+// ══════════════════════════════════════
+const DIMS = [
+  {id:'D1', label:'権限委譲・意思決定分散',   short:'権限委譲'},
+  {id:'D2', label:'役割定義・スコープ明確性',  short:'役割定義'},
+  {id:'D3', label:'失敗許容・実験カルチャー',  short:'実験文化'},
+  {id:'D4', label:'アウトカム評価制度',        short:'評価制度'},
+  {id:'D5', label:'情報透明性・非対称性解消',  short:'情報透明性'},
+  {id:'D6', label:'人材育成・自律支援',        short:'人材育成'},
+  {id:'D7', label:'AIリテラシー・エージェント準備', short:'AI準備'},
+];
+
+const DIM_INTERP = {
+  low:  ['権限が集中しており、エージェントへの委譲が制度的に困難な状態です',
+         '役割境界が曖昧でエージェントのスコープ設定が難しい状態です',
+         '失敗を許容できない文化がAIエージェント実験の障壁になっています',
+         'プロセス評価が支配的でエージェント活用の動機づけが弱い状態です',
+         '情報サイロがエージェントの判断品質を制限しています',
+         '育成がOJT中心でエージェント活用スキルの育成が後回しです',
+         'AIリテラシーが低く組織的活用への準備が不足しています'],
+  mid:  ['部分的な権限委譲は進んでいますが制度化が課題です',
+         '役割定義は一部できていますが全社的な統一が必要です',
+         '実験カルチャーは芽生えていますが組織的な支援が不足しています',
+         'アウトカム志向はありますが評価制度との連動が弱い状態です',
+         '情報共有は進んでいますが構造的な非対称性が残っています',
+         '育成への意識は高まっていますがエージェント特化の支援が必要です',
+         'AI活用への意欲はありますがエージェント運用の準備が必要です'],
+  high: ['タスクレベルの権限委譲が制度化されており強みです',
+         '役割とスコープが明確に定義されエージェント指示設計が可能です',
+         '失敗から学ぶ組織文化が根付きエージェント実験が促進されます',
+         'アウトカム評価が機能しエージェント活用の成果が評価されます',
+         '情報がオープンでエージェントが高品質な判断をできる環境です',
+         'エージェント活用スキルの育成が体系化されています',
+         'AIエージェントを高度に活用できる組織的準備が整っています'],
+};
+
+// ══════════════════════════════════════
+// QUESTIONS  (28問、exec/prac両視点テキスト付き)
+// ══════════════════════════════════════
+const QS = [
+  // D1
+  {dim:'D1', n:1,
+   text:'重要な業務判断を現場チームが上位承認なしに完結させる仕組みがある',
+   exec:'制度・規程として権限委譲の範囲が明文化されているかで評価してください',
+   prac:'日常業務で実際に上司の承認を待たずに判断・行動できているかで評価してください'},
+  {dim:'D1', n:2,
+   text:'AIエージェントが生成したアウトプットを組織として正式に受け入れる承認フローが存在する（または設計できる）',
+   exec:'制度設計・稟議フローの整備状況で評価してください',
+   prac:'現場でAIのアウトプットをどこまで信頼・活用できているかで評価してください'},
+  {dim:'D1', n:3,
+   text:'部門横断プロジェクトでも、担当者が自ら判断・実行できる範囲が明確だ',
+   exec:'組織横断での権限設計の整備状況で評価してください',
+   prac:'他部署との協働業務で「誰が決める」が明確かどうかで評価してください'},
+  {dim:'D1', n:4,
+   text:'意思決定にかかる時間は3年前と比べて短縮されている',
+   exec:'組織全体の意思決定速度の変化で評価してください',
+   prac:'自分の担当業務における判断スピードの変化で評価してください'},
+
+  // D2
+  {dim:'D2', n:5,
+   text:'各ポジションの職務範囲・責任・成果指標が書面で明確に定義されている',
+   exec:'組織全体の職務定義の整備状況・更新頻度で評価してください',
+   prac:'自分の職務範囲が明文化されており業務の境界が明確かどうかで評価してください'},
+  {dim:'D2', n:6,
+   text:'業務を「AIエージェントに委託できるタスク」と「人間が判断するタスク」に切り分けられる',
+   exec:'組織としてその切り分けをガイドラインとして設計できているかで評価してください',
+   prac:'自分の業務で実際にその切り分けをイメージできるかで評価してください'},
+  {dim:'D2', n:7,
+   text:'業務プロセスが文書化されており、引き渡し・再利用が容易な状態にある',
+   exec:'組織全体のプロセスドキュメント化の進捗で評価してください',
+   prac:'自分の担当業務が他者やAIに引き継げる状態になっているかで評価してください'},
+
+  // D3
+  {dim:'D3', n:8,
+   text:'新しいアプローチを試みて失敗しても、担当者が人事評価で不利益を受けない文化がある',
+   exec:'人事制度として失敗を学習機会として扱う仕組みがあるかで評価してください',
+   prac:'実際に新しいことを試したとき上司や周囲の反応・評価がどうだったかで評価してください'},
+  {dim:'D3', n:9,
+   text:'AIエージェントのエラー・誤出力が発生した際の責任所在と対応フローが設計されている',
+   exec:'リスク管理・ガバナンスの観点から整備状況で評価してください',
+   prac:'AIツールを使って失敗した場合に自分が責任を問われる不安がないかで評価してください'},
+  {dim:'D3', n:10,
+   text:'組織内で「失敗事例・実験結果」を共有し、集団で学ぶ機会が定期的にある',
+   exec:'組織的な学習機会の制度化状況で評価してください',
+   prac:'チームや部門内で試行錯誤を共有する場が実際にあるかどうかで評価してください'},
+
+  // D4
+  {dim:'D4', n:11,
+   text:'管理職以上の評価でアウトカム（成果）がプロセスよりも主軸になっている',
+   exec:'現行の評価制度・報酬設計の設計思想で評価してください',
+   prac:'自分の評価で努力・プロセスより成果が重視されているかで評価してください'},
+  {dim:'D4', n:12,
+   text:'AIエージェントを活用して成果を出した行動が現在の評価制度で正当に評価される',
+   exec:'評価基準にAI活用推進が組み込まれているかで評価してください',
+   prac:'実際にAIを使って効率化したとき評価・評判につながった経験で評価してください'},
+  {dim:'D4', n:13,
+   text:'成果指標（KPI）が定量化されており、自分が何で評価されるか全員が把握している',
+   exec:'KPI設計・運用の整備状況で評価してください',
+   prac:'自分のKPIが明確に示されており何をすれば評価されるかが分かっているかで評価してください'},
+
+  // D5
+  {dim:'D5', n:14,
+   text:'経営・業務判断に必要な情報が現場チームにも適切に開示されている',
+   exec:'情報開示ポリシー・経営情報の共有方針で評価してください',
+   prac:'仕事に必要な情報（方針・財務・顧客情報等）に実際にアクセスできるかで評価してください'},
+  {dim:'D5', n:15,
+   text:'AIエージェントが参照すべき社内情報（規定・プロセス・過去事例）が構造化・デジタル化されている',
+   exec:'社内データ整備・ナレッジ基盤の投資・整備状況で評価してください',
+   prac:'社内のルールや過去事例を検索・参照しやすい環境になっているかで評価してください'},
+  {dim:'D5', n:16,
+   text:'部門間の情報サイロが解消されており、横断的な情報共有が自然に行われる',
+   exec:'部門横断の情報共有インフラ・組織設計で評価してください',
+   prac:'他部署の情報や動向が自然に入ってくる環境かどうかで評価してください'},
+
+  // D6
+  {dim:'D6', n:17,
+   text:'AIエージェントの指示設計・品質監督を行う人材を組織的に育成する計画がある',
+   exec:'育成戦略・研修計画の整備状況で評価してください',
+   prac:'自分がAIエージェントを監督・運用するスキルを身につけられる機会があるかで評価してください'},
+  {dim:'D6', n:18,
+   text:'従業員がAI活用を学べる公式なトレーニング・学習環境が整備されている',
+   exec:'学習インフラ・育成予算の投資状況で評価してください',
+   prac:'実際に活用できるAI学習の場・ツール・時間が提供されているかで評価してください'},
+  {dim:'D6', n:19,
+   text:'「AIに仕事を奪われる」という不安よりも「AIで仕事が広がる」という期待感が組織に広がっている',
+   exec:'組織全体のAIへのムード・リーダーシップのメッセージ発信で評価してください',
+   prac:'自分自身と周囲の同僚のAIに対する感情・期待感で評価してください'},
+
+  // D7
+  {dim:'D7', n:20,
+   text:'AIエージェント（自律実行AI）とコパイロット型AI（補助ツール）の違いを組織として理解している',
+   exec:'経営層・役員のAIリテラシーの水準で評価してください',
+   prac:'自分自身のAIエージェントに関する理解度で評価してください'},
+  {dim:'D7', n:21,
+   text:'自社業務のうちAIエージェントに委託できる業務を具体的に3つ以上挙げられる',
+   exec:'全社的な業務棚卸し・エージェント適用検討の進捗で評価してください',
+   prac:'自分の担当業務でAIに任せられる作業を具体的にイメージできるかで評価してください'},
+  {dim:'D7', n:22,
+   text:'AIエージェント導入に必要なシステム環境（API連携・データ整備・セキュリティ）の整備が進んでいる',
+   exec:'IT投資・インフラ整備の進捗で評価してください',
+   prac:'実際にAIツールを使うときシステム的な制約・障壁をどの程度感じるかで評価してください'},
+  {dim:'D7', n:23,
+   text:'他社・他業界のAIエージェント活用事例を定期的に収集・分析する仕組みがある',
+   exec:'情報収集・競合分析の仕組みの整備状況で評価してください',
+   prac:'業務に役立つAI活用情報が社内でシェアされているかで評価してください'},
+
+  // 横断
+  {dim:'D1', n:24,
+   text:'重要案件の判断を「誰かに承認してもらうまで待つ」文化から脱却できている',
+   exec:'組織全体の意思決定カルチャーの変革度で評価してください',
+   prac:'自分の業務で「とりあえず上の承認を取る」行動が減ってきているかで評価してください'},
+  {dim:'D3', n:25,
+   text:'過去1年間に、経営・チーム主導で明確な「実験・PoC」プロジェクトが承認・実施された',
+   exec:'経営として実験プロジェクトを制度的に承認・支援した実績で評価してください',
+   prac:'自分のチームや部門で実際に新しい取り組みを試した事例で評価してください'},
+  {dim:'D4', n:26,
+   text:'半期・年次の評価面談で、具体的な成果と改善点についての建設的なフィードバックがある',
+   exec:'評価面談の質・運用の仕組みで評価してください',
+   prac:'自分が受けているフィードバックの具体性・建設性で評価してください'},
+  {dim:'D6', n:27,
+   text:'自律的に学習・成長することが奨励され、業務時間内での学習が認められている',
+   exec:'学習文化・自律成長を支援する制度・方針で評価してください',
+   prac:'実際に業務時間内で学習することが許容・奨励されているかで評価してください'},
+  {dim:'D7', n:28,
+   text:'自分の組織は1年以内にAIエージェントを実業務に本格導入できる準備が整っていると感じる',
+   exec:'組織全体のAIエージェント活用への準備度・意志の強さで評価してください',
+   prac:'自分のチーム・部門の現場レベルでの準備度で評価してください'},
+];
+
+// ══════════════════════════════════════
+// PERSPECTIVE SWITCH  (ヘッダーから一括)
+// ══════════════════════════════════════
+const PERSP_CONFIG = {
+  exec: {
+    icon: '🏢',
+    title: '経営層・役員視点で回答中',
+    desc:  '制度・権限・方針・組織設計の観点から評価してください。現状を率直に評価することが重要です。',
+    hintClass: 'exec',
+  },
+  prac: {
+    icon: '💼',
+    title: '実務者・管理職視点で回答中',
+    desc:  '日々の業務現場の実態から評価してください。理想や建前ではなく、実際の感覚で回答してください。',
+    hintClass: 'prac',
+  },
+};
+
+function setPersp(p) {
+  currentPersp = p;
+
+  // header tabs
+  document.querySelectorAll('.ptab').forEach(t => {
+    t.classList.remove('active');
+    if (t.classList.contains(p)) t.classList.add('active');
+  });
+
+  // banner
+  const cfg = PERSP_CONFIG[p];
+  const banner = document.getElementById('perspBanner');
+  banner.className = 'persp-banner ' + p;
+  document.getElementById('bannerTitle').textContent = cfg.title;
+  document.getElementById('bannerDesc').textContent  = cfg.desc;
+  document.querySelector('.persp-icon').textContent  = cfg.icon;
+
+  // update all q-hints
+  QS.forEach(q => {
+    const i = q.n - 1;
+    const execHint = document.getElementById(`hint-${i}-exec`);
+    const pracHint = document.getElementById(`hint-${i}-prac`);
+    if (execHint) execHint.classList.toggle('visible', p === 'exec');
+    if (pracHint) pracHint.classList.toggle('visible', p === 'prac');
+  });
+}
+
+// ══════════════════════════════════════
+// BUILD
+// ══════════════════════════════════════
+function buildSurvey() {
+  const grouped = {};
+  DIMS.forEach(d => { grouped[d.id] = []; });
+  QS.forEach(q => grouped[q.dim].push(q));
+
+  let html = '';
+  DIMS.forEach(dim => {
+    const qs = grouped[dim.id];
+    if (!qs.length) return;
+    html += `<div class="section">
+      <div class="section-header">
+        <span class="section-badge">${dim.id}</span>
+        <div class="section-title-block"><div class="section-title">${dim.label}</div></div>
+        <span class="section-score-badge" id="sbadge-${dim.id}">— / ${qs.length * 5}点</span>
+      </div>`;
+    qs.forEach(q => {
+      const i = q.n - 1;
+      html += `
+      <div class="q-card" id="qcard-${i}">
+        <div class="q-header">
+          <span class="q-num">Q${q.n}</span>
+          <div class="q-text">${q.text}</div>
+        </div>
+        <div class="q-hint exec${currentPersp === 'exec' ? ' visible' : ''}" id="hint-${i}-exec">${q.exec}</div>
+        <div class="q-hint prac${currentPersp === 'prac' ? ' visible' : ''}" id="hint-${i}-prac">${q.prac}</div>
+        <div class="scale-wrap">
+          <div class="scale-labels"><span>1 まったく当てはまらない</span><span>5 非常によく当てはまる</span></div>
+          <div class="scale-options">
+            ${[1,2,3,4,5].map(v => `<button class="scale-btn" id="sb-${i}-${v}" onclick="answerQ(${i},${v})">${v}</button>`).join('')}
+          </div>
+        </div>
+      </div>`;
+    });
+    html += `</div>`;
+  });
+  document.getElementById('questions-container').innerHTML = html;
+}
+
+// ══════════════════════════════════════
+// ANSWER
+// ══════════════════════════════════════
+function answerQ(i, val) {
+  answers[i] = val;
+  for (let v = 1; v <= 5; v++) {
+    document.getElementById(`sb-${i}-${v}`).className = `scale-btn${v === val ? ` sel-${val}` : ''}`;
+  }
+  document.getElementById(`qcard-${i}`).classList.add('answered');
+  updateSectionBadge(QS[i].dim);
+  updateProgress();
+}
+
+function updateSectionBadge(dimId) {
+  const qs = QS.filter(q => q.dim === dimId);
+  const score = qs.reduce((s, q) => s + (answers[q.n - 1] || 0), 0);
+  document.getElementById(`sbadge-${dimId}`).textContent = `${score} / ${qs.length * 5}点`;
+}
+
+function updateProgress() {
+  const done = Object.keys(answers).length;
+  document.getElementById('progressText').textContent = `${done} / 28`;
+  document.getElementById('progressFill').style.width = (done / 28 * 100) + '%';
+  const ok = done >= 28;
+  document.getElementById('submitBtn').disabled = !ok;
+  document.getElementById('submit-note').textContent = ok
+    ? '全設問の回答が完了しました。診断結果を確認しましょう。'
+    : `残り ${28 - done} 問に回答してください`;
+}
+
+// ══════════════════════════════════════
+// RESULTS
+// ══════════════════════════════════════
+function showResults() {
+  // per-dim scores
+  const dimData = {};
+  DIMS.forEach((d, i) => {
+    const qs = QS.filter(q => q.dim === d.id);
+    const raw = qs.reduce((s, q) => s + (answers[q.n - 1] || 0), 0);
+    const pct = Math.round(raw / (qs.length * 5) * 100);
+    dimData[d.id] = { pct, label: d.label, short: d.short, idx: i };
+  });
+
+  const totalPct = Math.round(DIMS.map(d => dimData[d.id].pct).reduce((a, b) => a + b, 0) / DIMS.length);
+  document.getElementById('totalScoreNum').textContent = totalPct;
+
+  // maturity
+  let level, lc, desc;
+  if (totalPct < 40)      { level = '🔴 変革準備不足';     lc = 'level-1'; desc = '組織のOSに構造的な課題が複数あります。診断結果を経営層で共有し、優先変革領域を絞って着手しましょう。'; }
+  else if (totalPct < 60) { level = '🟡 初期変革フェーズ'; lc = 'level-2'; desc = '変革の芽はありますが制度的・文化的な壁が残ります。パイロットチームを選定し、権限委譲実験から始めましょう。'; }
+  else if (totalPct < 80) { level = '🟠 変革推進フェーズ'; lc = 'level-3'; desc = '変革の基盤は整いつつあります。弱い次元を重点強化し、AIエージェントのPoC展開に踏み出せる段階です。'; }
+  else                    { level = '🟢 自律型組織準備完了'; lc = 'level-4'; desc = 'AIエージェントをフル活用できる組織的基盤が整っています。全社展開とスケールに向けてスピードを上げましょう。'; }
+
+  const ml = document.getElementById('maturityLabel');
+  ml.textContent = level; ml.className = 'maturity-label ' + lc;
+  document.getElementById('maturityDesc').textContent = desc;
+
+  // persp pill in results
+  const cfg = PERSP_CONFIG[currentPersp];
+  const pill = document.getElementById('resultPerspPill');
+  pill.className = 'result-persp-pill ' + currentPersp;
+  pill.textContent = currentPersp === 'exec' ? '経営層・役員視点での回答' : '実務者・管理職視点での回答';
+
+  // radar
+  drawRadar(DIMS.map(d => dimData[d.id].pct), DIMS.map(d => d.short));
+
+  // dim cards
+  const colors = ['#DF7403','#1E2761','#2E7D52','#C0392B','#8E44AD','#2980B9','#D4A017'];
+  let dh = '';
+  DIMS.forEach((d, i) => {
+    const dd = dimData[d.id];
+    const interp = dd.pct < 40 ? DIM_INTERP.low[i] : dd.pct < 70 ? DIM_INTERP.mid[i] : DIM_INTERP.high[i];
+    dh += `<div class="dim-card">
+      <div class="dim-name">${d.id} ${d.label}</div>
+      <div class="dim-score-row">
+        <span class="dim-num" style="color:${colors[i]}">${dd.pct}</span>
+        <div class="dim-bar-wrap"><div class="dim-bar" style="width:${dd.pct}%;background:${colors[i]}"></div></div>
+        <span style="font-size:12px;color:var(--ink-faint)">/100</span>
+      </div>
+      <div class="dim-interpretation">${interp}</div>
+    </div>`;
+  });
+  document.getElementById('dimScores').innerHTML = dh;
+
+  // implications
+  const sorted = [...DIMS].map(d => ({...d, pct: dimData[d.id].pct})).sort((a, b) => a.pct - b.pct);
+  let ih = '';
+  sorted.slice(0, 2).forEach(d => {
+    ih += `<div class="impl-item priority"><div class="impl-icon">⚠️</div><div class="impl-text"><div class="impl-label">優先変革領域</div><strong>${d.label}</strong>（${d.pct}点）：この次元の改善がAIエージェント活用の最大の障壁です。変革ロードマップの最初期フェーズに組み込んでください。</div></div>`;
+  });
+  sorted.slice(-2).reverse().forEach(d => {
+    ih += `<div class="impl-item strength"><div class="impl-icon">✅</div><div class="impl-text"><div class="impl-label">活用できる強み</div><strong>${d.label}</strong>（${d.pct}点）：この強みを土台にAIエージェント活用を加速できます。</div></div>`;
+  });
+  document.getElementById('implicationsBox').innerHTML = ih;
+
+  document.getElementById('survey-view').style.display = 'none';
+  document.getElementById('results-view').style.display = 'block';
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+// ══════════════════════════════════════
+// RADAR
+// ══════════════════════════════════════
+function drawRadar(data, labels) {
+  const canvas = document.getElementById('radarChart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H/2, R = Math.min(W,H)*0.34, N = data.length, step = Math.PI*2/N;
+  ctx.clearRect(0, 0, W, H);
+  for (let r = 1; r <= 4; r++) {
+    ctx.beginPath();
+    for (let i = 0; i < N; i++) {
+      const a = i*step - Math.PI/2, rr = R*r/4;
+      i===0 ? ctx.moveTo(cx+rr*Math.cos(a), cy+rr*Math.sin(a)) : ctx.lineTo(cx+rr*Math.cos(a), cy+rr*Math.sin(a));
+    }
+    ctx.closePath(); ctx.strokeStyle='rgba(30,39,97,.1)'; ctx.lineWidth=1; ctx.stroke();
+  }
+  for (let i = 0; i < N; i++) {
+    const a = i*step - Math.PI/2;
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+R*Math.cos(a), cy+R*Math.sin(a));
+    ctx.strokeStyle='rgba(30,39,97,.12)'; ctx.lineWidth=1; ctx.stroke();
+  }
+  ctx.beginPath();
+  data.forEach((v,i) => { const a=i*step-Math.PI/2, r=R*v/100; i===0?ctx.moveTo(cx+r*Math.cos(a),cy+r*Math.sin(a)):ctx.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a)); });
+  ctx.closePath(); ctx.fillStyle='rgba(223,116,3,.15)'; ctx.fill(); ctx.strokeStyle='#DF7403'; ctx.lineWidth=2.5; ctx.stroke();
+  data.forEach((v,i) => {
+    const a=i*step-Math.PI/2, r=R*v/100;
+    ctx.beginPath(); ctx.arc(cx+r*Math.cos(a), cy+r*Math.sin(a), 5, 0, Math.PI*2);
+    ctx.fillStyle='#DF7403'; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+  });
+  data.forEach((v,i) => {
+    const a=i*step-Math.PI/2, lr=R+38, lx=cx+lr*Math.cos(a), ly=cy+lr*Math.sin(a);
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.font='bold 11px "Noto Sans JP",sans-serif'; ctx.fillStyle='#1E2761'; ctx.fillText(labels[i], lx, ly);
+    ctx.font='10px "Noto Sans JP",sans-serif'; ctx.fillStyle='#DF7403'; ctx.fillText(v+'%', lx, ly+14);
+  });
+}
+
+// ══════════════════════════════════════
+// RESET
+// ══════════════════════════════════════
+function resetSurvey() {
+  Object.keys(answers).forEach(k => delete answers[k]);
+  document.getElementById('results-view').style.display = 'none';
+  document.getElementById('survey-view').style.display  = 'block';
+  buildSurvey();
+  setPersp(currentPersp);
+  document.getElementById('meta-date').valueAsDate = new Date();
+  updateProgress();
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+// ══════════════════════════════════════
+// INIT
+// ══════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  buildSurvey();
+  document.getElementById('meta-date').valueAsDate = new Date();
+  updateProgress();
+});
+</script>
+</body>
+</html>
